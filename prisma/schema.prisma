@@ -1,0 +1,137 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Neon requires directUrl for migrations via PgBouncer pooling
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum Plan {
+  hustle
+  startup
+  premium
+  empire
+}
+
+enum TenantStatus {
+  active
+  suspended
+}
+
+
+
+enum OrderStatus {
+  pending
+  confirmed
+  fulfilled
+  cancelled
+}
+
+// ---------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------
+
+model Tenant {
+  id             String       @id @default(cuid())
+  businessName   String
+  /// The unique subdomain slug OR custom domain (e.g. "acme" or "acme.com")
+  domain         String       @unique
+  plan           Plan         @default(hustle)
+  status         TenantStatus @default(active)
+  expirationDate DateTime?
+  /// Clerk user ID of the account owner
+  ownerId        String
+  businessType   String       @default("General")
+  themeColor     String       @default("#6366f1")
+  customHeroHtml String?      @db.Text
+  heroHeadline   String?
+  heroSubtext    String?      @db.Text
+  ctaText        String?
+  whatsappNumber String?
+  logoUrl        String?
+  bgImageUrl     String?
+  storeConfig    Json?        @default("[]")
+
+  // Developer Mode (BYOK)
+  isDeveloperMode   Boolean @default(false)
+  customApiKey      String?
+  customApiEndpoint String?
+  preferredModel    String?
+
+  // Relations
+  products Product[]
+  notices  Notice[]
+  orders   Order[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@index([domain])
+}
+
+model Product {
+  id            String   @id @default(cuid())
+  tenantId      String
+  name          String
+  price         Decimal  @db.Decimal(10, 2)
+  discountPrice Decimal? @db.Decimal(10, 2)
+  description   String?
+  imageUrl      String?
+  isAvailable   Boolean  @default(true)
+  isHidden      Boolean  @default(false)
+
+  // Relations
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+/// Used by institution / school tenants for announcements
+model Notice {
+  id          String  @id @default(cuid())
+  tenantId    String
+  title       String
+  content     String  @db.Text
+  isPublished Boolean @default(false)
+
+  // Relations
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+model Order {
+  id             String      @id @default(cuid())
+  tenantId       String
+  customerMobile String
+  /// Serialised JSON array of ordered items: [{productId, name, qty, unitPrice}]
+  itemsJson      Json
+  totalCost      Decimal     @db.Decimal(10, 2)
+  status         OrderStatus @default(pending)
+
+  // Relations
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([status])
+}
