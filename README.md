@@ -123,3 +123,4 @@ The `[domain]` Next.js segment catches all rewritten paths and serves the matchi
 |---|---|
 | `hustle` | Starter tier |
 | `premium` | Full-featured tier |
+# kings-web
